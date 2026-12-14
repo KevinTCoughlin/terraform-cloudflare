@@ -17,5 +17,10 @@ updates:
     groups:
       terraform:
         patterns: ["*"]
+    # Provider v5 renames and reshapes every resource here; it needs a planned
+    # state migration, not a Dependabot bump (see README). #4 and #5 were closed.
+    ignore:
+      - dependency-name: "cloudflare/cloudflare"
+        update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 7

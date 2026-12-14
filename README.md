@@ -23,8 +23,8 @@ export CLOUDFLARE_API_TOKEN='...'
 `terraform.tfvars` and saved plans are ignored because both can contain
 sensitive data. Keep the token out of Terraform variables so it is not written
 to plans or state. Zone and account IDs are configuration, not credentials, but
-are kept in the untracked environment file to avoid coupling this module to one
-account.
+are kept in the untracked `terraform.tfvars` to avoid coupling this module to
+one account.
 
 Update `security_txt_expires` before it expires. Verify the contact mailbox.
 Deploying an enforcing DMARC policy (`quarantine` or `reject`) before SPF and
@@ -64,7 +64,18 @@ state already exists, back it up and use `terraform init -migrate-state`; never
 copy or commit state files.
 
 Existing Cloudflare objects must be imported before the first apply to avoid
-conflicts or replacement. Resource addresses are keyed by the names in
+conflicts or replacement. Two cases need checking per zone before it is added:
+
+- **DMARC.** If the zone already publishes a `_dmarc` TXT record (for example
+  one created by Cloudflare DMARC Management), import it or leave
+  `dmarc_content` unset. `cloudflare_record` creates a new record rather than
+  adopting the existing one, and two `v=DMARC1` records on the same name make
+  receivers ignore DMARC for the domain (RFC 7489, section 6.6.3).
+- **security.txt.** A Worker route takes precedence over the origin. If the
+  site already serves its own `/.well-known/security.txt`, set
+  `enable_security_txt = false` for that zone, or the route replaces it with
+  the shorter file this Worker returns. A route on a zone with no proxied
+  hostname receives no traffic. Resource addresses are keyed by the names in
 `var.zones`, so keep those keys stable. Follow the provider import formats and
 confirm every proposed change.
 
@@ -72,6 +83,22 @@ Run a scheduled, credentialed `terraform plan -detailed-exitcode` in a protected
 deployment environment to detect drift. Exit code `2` means drift or pending
 changes and should require review. Keep applies behind environment approval,
 least-privilege credentials, and branch protection.
+
+## Provider version
+
+The Cloudflare provider is pinned to the 4.x line (`versions.tf` and
+`.terraform.lock.hcl`), and Dependabot ignores major bumps. Provider 5.x
+renames or reshapes every resource in this module:
+
+| 4.x | 5.x |
+| --- | --- |
+| `cloudflare_record` | `cloudflare_dns_record` |
+| `cloudflare_zone_settings_override` (`settings { security_level }`) | one `cloudflare_zone_setting` per setting (`setting_id = "security_level"`) |
+| `cloudflare_workers_script` (`name`, `module`) | `cloudflare_workers_script` (`script_name`, `main_module`) |
+| `cloudflare_workers_route` (`script_name`) | `cloudflare_workers_route` (`script`) |
+
+Upgrade in a dedicated change: rewrite the resources, migrate or re-import
+existing state, and confirm an empty credentialed plan before applying.
 
 ## Scope and limitations
 

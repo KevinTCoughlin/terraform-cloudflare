@@ -39,3 +39,36 @@ run "plans_expected_resources" {
     error_message = "The configured security level must be applied to the selected zone."
   }
 }
+
+run "optional_controls_can_be_disabled" {
+  command = plan
+
+  variables {
+    cloudflare_account_id  = "00000000000000000000000000000000"
+    security_contact_email = "security@example.com"
+    security_txt_expires   = "2027-12-31T23:59:59Z"
+
+    zones = {
+      serves_own_security_txt = {
+        zone_id             = "22222222222222222222222222222222"
+        domain              = "example.org"
+        enable_security_txt = false
+      }
+    }
+  }
+
+  assert {
+    condition     = length(cloudflare_workers_route.security_txt) == 0
+    error_message = "A zone with enable_security_txt = false must not get a Worker route."
+  }
+
+  assert {
+    condition     = length(cloudflare_record.dmarc) == 0
+    error_message = "A zone without dmarc_content must not get a DMARC record."
+  }
+
+  assert {
+    condition     = length(cloudflare_zone_settings_override.security_settings) == 0
+    error_message = "A zone without security_level must not get a zone settings override."
+  }
+}
