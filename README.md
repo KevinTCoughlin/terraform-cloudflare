@@ -52,6 +52,9 @@ Apply is intentionally explicit and always creates a fresh saved plan:
 ./deploy.sh apply
 ```
 
+The saved plan is written with owner-only permissions and deleted once it is
+applied or the apply is cancelled.
+
 Never apply from pull-request CI or expose plan output in public logs/comments.
 Plans may contain secrets even when values are marked sensitive.
 
@@ -104,5 +107,10 @@ existing state, and confirm an empty credentialed plan before applying.
 
 The `security_level` setting is not the same as Bot Fight Mode, AI bot blocking,
 or AI Labyrinth. Those products have plan- and API-specific requirements and
-are deliberately not claimed or managed here. Worker routes require registered
-zones; a `workers.dev` hostname is not a zone and must not be added as one.
+are deliberately not claimed or managed here. Nor are DNS records other than
+`_dmarc`, SSL/TLS mode, minimum TLS version, HSTS, Always Use HTTPS, DNSSEC,
+CAA, SPF or MX: those live in the Cloudflare dashboard, so a plan here does not
+detect drift in them.
+
+Worker routes require registered zones; a `workers.dev` hostname is not a zone
+and must not be added as one.
