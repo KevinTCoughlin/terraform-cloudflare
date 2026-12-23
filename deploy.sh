@@ -46,6 +46,14 @@ terraform validate
 
 # Saved plans can contain sensitive values: keep the file private to this user.
 umask 077
+# Remove any pre-existing file/symlink so umask 077 applies to a fresh file.
+rm -f -- "$plan_file"
+if [[ "$command_name" == "apply" ]]; then
+  # Ensure the saved plan is never left on disk after apply, cancellation, EOF, signals, or errors.
+  trap 'rm -f -- "$plan_file"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+fi
 terraform plan -input=false -lock-timeout=5m -out="$plan_file"
 
 if [[ "$command_name" == "plan" ]]; then
@@ -54,13 +62,10 @@ if [[ "$command_name" == "plan" ]]; then
 fi
 
 echo "Review the plan above. Type 'apply' to apply the saved plan."
-read -r confirmation
-if [[ "$confirmation" != "apply" ]]; then
-  rm -f -- "$plan_file"
+confirmation=""
+if ! read -r confirmation || [[ "$confirmation" != "apply" ]]; then
   echo "Apply cancelled; no infrastructure was changed."
   exit 0
 fi
 
 terraform apply -input=false -lock-timeout=5m "$plan_file"
-# An applied plan is stale and cannot be applied again; don't leave it on disk.
-rm -f -- "$plan_file"
