@@ -54,4 +54,7 @@ jobs:
         run: terraform test -no-color
 
       - name: Check deployment script syntax
-        run: bash -n deploy.sh
+        run: bash -n deploy.sh tests/deploy_test.sh
+
+      - name: Run deployment script tests
+        run: bash tests/deploy_test.sh
