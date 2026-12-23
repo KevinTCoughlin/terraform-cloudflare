@@ -2,7 +2,12 @@
 set -Eeuo pipefail
 
 readonly command_name="${1:-plan}"
-readonly plan_file="${TF_PLAN_FILE:-terraform.tfplan}"
+raw_plan_file="${TF_PLAN_FILE:-terraform.tfplan}"
+if [[ "$raw_plan_file" == -* ]]; then
+  readonly plan_file="./$raw_plan_file"
+else
+  readonly plan_file="$raw_plan_file"
+fi
 
 usage() {
   cat <<'EOF'
@@ -17,7 +22,7 @@ terraform.tfvars or TF_VAR_* environment variables.
 EOF
 }
 
-if [[ "$command_name" != "check" && "$command_name" != "plan" && "$command_name" != "apply" ]]; then
+if [[ "$#" -gt 1 || ("$command_name" != "check" && "$command_name" != "plan" && "$command_name" != "apply") ]]; then
   usage >&2
   exit 2
 fi
