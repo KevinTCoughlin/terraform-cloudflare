@@ -163,6 +163,28 @@ else
   fail "rejected apply failed"
 fi
 
+# 7. Unexpected extra arguments must fail with usage (exit 2) before running terraform.
+w="$TMP_DIR/case-extra-args"
+mkdir -p "$w"
+rc=0
+run_deploy "$w" "$w/terraform.tfplan" 0 apply -target=cloudflare_record.dmarc </dev/null >"$w/out" 2>&1 || rc=$?
+if [[ "$rc" -eq 2 && ! -e "$w/terraform.log" ]] && grep -qF "Usage: ./deploy.sh" "$w/out"; then
+  pass "extra arguments are rejected with exit 2 before running terraform"
+else
+  fail "extra arguments were not rejected (rc=$rc, log_exists=$(test -e "$w/terraform.log" && echo yes || echo no))"
+fi
+
+# 8. Leading-dash TF_PLAN_FILE must be passed to terraform apply as a path (./-...), not a flag.
+w="$TMP_DIR/case-dash-plan"
+mkdir -p "$w"
+if printf 'apply\n' | run_deploy "$w" "-auto-approve" 0 apply >"$w/out" 2>&1 \
+  && [[ ! -e "$w/-auto-approve" ]] \
+  && grep -qxF "apply -input=false -lock-timeout=5m ./-auto-approve" "$w/terraform.log"; then
+  pass "leading-dash TF_PLAN_FILE is prefixed with ./ for terraform apply"
+else
+  fail "leading-dash TF_PLAN_FILE was passed as an unguarded flag to terraform apply"
+fi
+
 if [[ "$failures" -gt 0 ]]; then
   echo "deploy_test.sh: $failures failure(s)" >&2
   exit 1
